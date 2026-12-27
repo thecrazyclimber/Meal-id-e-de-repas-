@@ -1,28 +1,29 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-disposition="haut" data-connecte="non" data-nav="ouvert">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Planificateur de repas</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="entete"><div class="entete-contenu">
-    <h1>Planificateur de repas</h1>
-    <div class="entete-droite" id="zone-nav" hidden>
-      <nav>
+  <nav class="navigation" id="navigation" data-etat="ouvert" aria-label="Navigation principale" hidden>
+    <button class="burger" id="btn-burger" aria-label="Menu" aria-expanded="true" aria-controls="nav-corps"><span></span><span></span><span></span></button>
+    <div class="nav-corps" id="nav-corps">
+      <strong class="nav-titre">Planificateur de repas</strong>
+      <div class="nav-liens">
         <a href="#planning" data-lien="planning">Planning</a>
+        <a href="#historique" data-lien="historique">Historique</a>
         <a href="#collection" data-lien="collection">Ma collection</a>
         <a href="#suggestions" data-lien="suggestions">Suggestions</a>
         <a href="#compte" data-lien="compte">Compte</a>
         <a href="#admin" data-lien="admin" id="lien-admin" hidden>Admin</a>
-      </nav>
-      <span class="doux" id="nom-utilisateur"></span>
-      <button class="secondaire" id="btn-deconnexion">Déconnexion</button>
+      </div>
+      <div class="nav-utilisateur"><span class="doux" id="nom-utilisateur"></span><button class="secondaire btn-deconnexion">Déconnexion</button></div>
     </div>
-  </div></header>
+  </nav>
 
-  <main>
+  <div class="contenu"><main>
     <!-- PAGE 1 : générer un planning + liste de courses -->
     <section class="page" id="page-planning">
       <div class="bloc">
@@ -43,6 +44,12 @@
         <h2>Liste de courses</h2><ul class="liste courses" id="liste-courses"></ul>
         <button class="secondaire" id="btn-copier">Copier la liste</button>
       </div>
+    </section>
+
+    <!-- PAGE : historique des deux derniers menus -->
+    <section class="page" id="page-historique">
+      <div class="bloc"><h2>Historique</h2><p class="doux">Les deux derniers menus générés.</p></div>
+      <div id="liste-historique"></div>
     </section>
 
     <!-- PAGE 2 : ma collection (stockée dans ton navigateur) -->
@@ -87,6 +94,7 @@
 
     <!-- PAGE : connexion / inscription -->
     <section class="page" id="page-connexion">
+      <h1 class="titre-connexion">Planificateur de repas</h1>
       <div class="bloc petit">
         <h2>Connexion</h2>
         <label>Identifiant <input id="login-id" autocomplete="username"></label>
@@ -106,6 +114,13 @@
         <p class="message" id="compte-message"></p>
         <button id="btn-changer-mdp">Enregistrer</button>
       </div>
+      <div class="bloc petit">
+        <h2>Affichage</h2>
+        <label>Barre de navigation (ordinateur)
+          <select id="choix-disposition"><option value="haut">En haut</option><option value="lateral">Sur le côté</option></select></label>
+        <p class="doux">Le bouton ☰ replie ou déploie la barre. Sur téléphone, elle est en bas : touchez ☰ pour la déployer, appuyez longuement sur la barre pour la replier.</p>
+        <button class="secondaire btn-deconnexion">Déconnexion</button>
+      </div>
     </section>
 
     <!-- PAGE : administration (réservée à l'admin) -->
@@ -116,7 +131,7 @@
         <ul class="liste" id="liste-utilisateurs"></ul>
       </div>
     </section>
-  </main>
+  </main></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.js"></script>
   <script src="supabase-config.js"></script>

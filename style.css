@@ -1,4 +1,4 @@
-/* ===== 1. Couleurs & tailles : modifie ici pour changer tout le site ===== */
+/* ===== 1. Couleurs, tailles et animations : modifie ici pour changer tout le site ===== */
 :root {
   --fond: #f3f6f4;
   --carte: #ffffff;
@@ -8,9 +8,15 @@
   --accent-clair: #dcebe5;
   --danger: #b4443a;
   --bordure: #d3ddd9;
+  --verre: rgba(255, 255, 255, .72);              /* fond translucide de la barre de navigation */
+  --ombre: 0 8px 30px rgba(20, 40, 35, .14);
   --rayon: 10px;
   --espace: 1rem;
   --police: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ressort: cubic-bezier(.32, .72, 0, 1);         /* courbe d'animation façon iOS / macOS */
+  --duree: .55s;
+  --taille-nav: 3.5rem;                            /* hauteur de la barre et taille du bouton ☰ */
+  --largeur-menu: 15rem;                           /* largeur de la barre latérale */
 }
 /* ===== 2. Base ===== */
 * { box-sizing: border-box; }
@@ -19,86 +25,127 @@ main { max-width: 860px; margin: 0 auto; padding: var(--espace); }
 h1 { font-size: 1.6rem; margin: 0; }
 h2 { font-size: 1.2rem; margin: 0 0 .75rem; }
 ul { margin: 0; padding: 0; list-style: none; }
+[hidden] { display: none !important; }
 .doux { color: var(--texte-doux); font-size: .9rem; }
-/* ===== 3. En-tête & navigation ===== */
-.entete { background: var(--carte); border-bottom: 1px solid var(--bordure); }
-.entete-contenu { max-width: 860px; margin: 0 auto; padding: var(--espace); display: flex; flex-wrap: wrap; gap: var(--espace); align-items: center; justify-content: space-between; }
-nav { display: flex; gap: .25rem; }
-nav a { padding: .4rem .8rem; border-radius: var(--rayon); color: var(--texte); text-decoration: none; }
-nav a.actif { background: var(--accent-clair); color: var(--accent); font-weight: 600; }
-/* ===== 4. Pages ===== */
+.titre-connexion { text-align: center; margin: 1.5rem 0 1rem; }
+/* ===== 3. Barre de navigation (une seule barre, 3 dispositions : haut, côté, téléphone) ===== */
+.navigation {
+  position: fixed; z-index: 20; display: flex; overflow: hidden; border-radius: 1.25rem;
+  background: var(--verre); border: 1px solid var(--bordure); box-shadow: var(--ombre);
+  -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%);
+  transition-property: width, height, top, left, right, bottom, border-radius;
+  transition-duration: var(--duree); transition-timing-function: var(--ressort);
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.burger {
+  flex: none; width: var(--taille-nav); height: var(--taille-nav); min-height: 0; padding: 0;
+  display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px;
+  background: transparent; border: 0; border-radius: inherit; color: var(--texte);
+}
+.burger span { width: 1.3rem; height: 2px; border-radius: 2px; background: var(--texte); transition: transform .4s var(--ressort); }
+.navigation[data-etat="replie"] .burger span:nth-child(2) { transform: scaleX(.65); }
+.nav-corps { display: flex; min-width: 0; min-height: 0; transition: opacity .35s var(--ressort) .1s, transform var(--duree) var(--ressort); }
+.navigation[data-etat="replie"] .nav-corps { opacity: 0; transform: scale(.96); pointer-events: none; transition-delay: 0s; }
+.nav-titre { white-space: nowrap; }
+.nav-liens { display: flex; gap: .25rem; }
+.nav-liens a { padding: .55rem .9rem; border-radius: 999px; color: var(--texte); text-decoration: none; white-space: nowrap;
+  transition: background .25s, color .25s, transform .25s var(--ressort); }
+.nav-liens a:active { transform: scale(.95); }
+.nav-liens a.actif { background: var(--accent-clair); color: var(--accent); font-weight: 600; }
+.nav-utilisateur { display: flex; align-items: center; gap: .75rem; }
+.nav-utilisateur button { padding: .3rem .8rem; min-height: 0; }
+
+/* ----- Ordinateur ----- */
+@media (min-width: 641px) {
+  .navigation { top: .75rem; left: .75rem; }
+  html[data-disposition="haut"] .navigation { width: calc(100% - 1.5rem); height: var(--taille-nav); flex-direction: row; }
+  html[data-disposition="haut"] .nav-corps { flex: 1; align-items: center; gap: 1rem; padding-right: 1rem; }
+  html[data-disposition="haut"] .nav-liens { flex: 1; overflow-x: auto; scrollbar-width: none; }
+  html[data-disposition="lateral"] .navigation { width: var(--largeur-menu); height: calc(100% - 1.5rem); flex-direction: column; }
+  html[data-disposition="lateral"] .nav-corps { flex: 1; flex-direction: column; gap: 1rem; padding: 0 .75rem .75rem; }
+  html[data-disposition="lateral"] .nav-liens { flex-direction: column; }
+  html[data-disposition="lateral"] .nav-utilisateur { margin-top: auto; flex-direction: column; align-items: stretch; }
+  html .navigation[data-etat="replie"] { width: var(--taille-nav); height: var(--taille-nav); }   /* replié : seul ☰ reste */
+
+  .contenu { transition: padding var(--duree) var(--ressort); }
+  html[data-connecte="oui"][data-disposition="haut"] .contenu { padding-top: 5rem; }
+  html[data-connecte="oui"][data-disposition="lateral"] .contenu { padding-left: calc(var(--largeur-menu) + 1.5rem); }
+  html[data-connecte="oui"][data-disposition="lateral"][data-nav="replie"] .contenu { padding-left: 0; padding-top: 5rem; }
+}
+@media (min-width: 641px) and (max-width: 900px) { html[data-disposition="haut"] .nav-titre { display: none; } }
+
+/* ----- Téléphone : barre flottante en bas, ☰ à droite ----- */
+@media (max-width: 640px) {
+  .navigation { top: auto; left: auto; right: .75rem; bottom: calc(.75rem + env(safe-area-inset-bottom, 0px));
+    width: calc(100% - 1.5rem); height: var(--taille-nav); flex-direction: row; border-radius: 999px; }
+  .navigation[data-etat="replie"] { width: var(--taille-nav); }
+  .burger { order: 2; }
+  .nav-corps { order: 1; flex: 1; align-items: center; padding-left: .5rem; }
+  .nav-titre, .nav-utilisateur { display: none; }
+  .nav-liens { flex: 1; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; scroll-snap-type: x proximity; }
+  .nav-liens::-webkit-scrollbar { display: none; }
+  .nav-liens a { scroll-snap-align: center; padding: .6rem .8rem; }
+  html[data-connecte="oui"] .contenu { padding-bottom: 6rem; }
+}
+/* ===== 4. Pages & blocs ===== */
 .page { display: none; }
-.page.visible { display: block; }
+.page.visible { display: block; animation: entree var(--duree) var(--ressort) both; }
+@keyframes entree { from { opacity: 0; transform: translateY(12px) scale(.99); } }
 .bloc { background: var(--carte); border: 1px solid var(--bordure); border-radius: var(--rayon); padding: var(--espace); margin-bottom: var(--espace); }
+.petit { max-width: 420px; }
+details summary { cursor: pointer; padding: .5rem 0; color: var(--accent); }
 /* ===== 5. Formulaires & boutons ===== */
 .formulaire { display: flex; flex-wrap: wrap; gap: var(--espace); align-items: end; }
 label { display: flex; flex-direction: column; gap: .25rem; font-size: .9rem; color: var(--texte-doux); }
 input, select, textarea { font: inherit; padding: .5rem .6rem; border: 1px solid var(--bordure); border-radius: 8px; background: #fff; color: var(--texte); }
 textarea { width: 100%; }
-button { font: inherit; cursor: pointer; padding: .5rem 1rem; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: #fff; }
+button { font: inherit; cursor: pointer; padding: .5rem 1rem; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: #fff;
+  transition: transform .25s var(--ressort), opacity .25s, background .25s; }
+button:active:not(:disabled) { transform: scale(.96); }
 button.secondaire { background: transparent; color: var(--accent); }
 button.danger { background: transparent; color: var(--danger); border-color: var(--danger); }
 button:disabled { opacity: .5; cursor: default; }
 :focus-visible { outline: 3px solid #7fb8a6; outline-offset: 2px; }
-/* ===== 6. Listes de repas / courses / cartes ===== */
+.message { min-height: 1.4rem; font-size: .9rem; color: var(--danger); }
+.message.ok { color: var(--accent); }
+/* ===== 6. Listes, courses, cartes, cases à cocher ===== */
 .liste li { display: flex; justify-content: space-between; align-items: center; gap: var(--espace); padding: .6rem 0; border-bottom: 1px solid var(--bordure); }
 .liste li:last-child { border-bottom: 0; }
 .courses li { justify-content: flex-start; padding: .3rem 0; }
 .courses input:checked + span { text-decoration: line-through; color: var(--texte-doux); }
-.grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--espace); }
-.carte { background: var(--carte); border: 1px solid var(--bordure); border-radius: var(--rayon); padding: var(--espace); display: flex; flex-direction: column; gap: .5rem; }
-.carte button { margin-top: auto; }
-.etiquettes { display: flex; flex-wrap: wrap; gap: .3rem; }
-.etiquette { background: var(--accent-clair); color: var(--accent); border-radius: 99px; padding: 0 .6rem; font-size: .8rem; }
-.vide { color: var(--texte-doux); padding: var(--espace) 0; }
-/* ===== 7. Ajouts version Supabase ===== */
-[hidden] { display: none !important; }
-.entete-droite { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
-.entete-droite button { padding: .3rem .8rem; }
-.message { min-height: 1.4rem; font-size: .9rem; color: var(--danger); }
-.message.ok { color: var(--accent); }
-.petit { max-width: 420px; }
-
-/* ===== 8. Cases à cocher (courses, régimes) & boutons d'action ===== */
 .courses label, .tags label { flex-direction: row; align-items: center; gap: .5rem; color: var(--texte); font-size: 1rem; }
 .courses input, .tags input { width: auto; padding: 0; accent-color: var(--accent); }
 fieldset.tags { border: 1px solid var(--bordure); border-radius: 8px; padding: .4rem .75rem; margin: 0; }
 fieldset.tags legend { font-size: .9rem; color: var(--texte-doux); padding: 0 .25rem; }
 .tags div { display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
+.grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--espace); }
+.carte { background: var(--carte); border: 1px solid var(--bordure); border-radius: var(--rayon); padding: var(--espace); display: flex; flex-direction: column; gap: .5rem;
+  transition: transform .35s var(--ressort), box-shadow .35s var(--ressort); }
+@media (hover: hover) { .carte:hover { transform: translateY(-3px); box-shadow: var(--ombre); } }
+.carte button { margin-top: auto; }
+.etiquettes { display: flex; flex-wrap: wrap; gap: .3rem; }
+.etiquette { background: var(--accent-clair); color: var(--accent); border-radius: 99px; padding: 0 .6rem; font-size: .8rem; }
+.vide { color: var(--texte-doux); padding: var(--espace) 0; }
 .actions { display: flex; gap: .5rem; flex-shrink: 0; }
 .import { display: inline-flex; margin-left: .5rem; }
-
-/* ===== 9. Téléphone : modifie les seuils (640px / 380px) si besoin ===== */
+/* ===== 7. Formulaires sur téléphone ===== */
 @media (max-width: 640px) {
   main { padding: .75rem; }
   h1 { font-size: 1.3rem; }
   .bloc { padding: .75rem; }
   .petit { max-width: 100%; }
-
-  /* En-tête : titre, puis menu défilable, puis nom + déconnexion */
-  .entete-contenu { flex-direction: column; align-items: stretch; gap: .5rem; padding: .75rem; }
-  .entete-droite { justify-content: space-between; }
-  nav { flex: 1 1 100%; overflow-x: auto; padding-bottom: .25rem; }
-  nav a { white-space: nowrap; padding: .6rem .8rem; }
-
-  /* Champs de formulaire pleine largeur, 16px mini (évite le zoom automatique sur iPhone) */
   .formulaire > * { flex: 1 1 100%; }
-  input, select, textarea, button { font-size: 16px; }
+  input, select, textarea, button { font-size: 16px; }   /* 16px mini : évite le zoom automatique sur iPhone */
   input:not([type="checkbox"]):not([type="file"]), select, button { min-height: 44px; }
   input:not([type="checkbox"]):not([type="file"]), select { width: 100%; }
   .bloc > button, .import { width: 100%; margin-left: 0; margin-top: .5rem; }
-
-  /* Listes : le contenu au-dessus, les boutons en dessous */
   .liste li { flex-direction: column; align-items: stretch; gap: .5rem; }
   .actions { width: 100%; }
   .actions button { flex: 1; }
   .liste.courses li { flex-direction: row; }
   .courses input, .tags input { width: 1.3rem; height: 1.3rem; }
   .courses label, .tags label { padding: .25rem 0; }
-
   .grille { grid-template-columns: 1fr; }
 }
-@media (max-width: 380px) {
-  nav a { padding: .5rem .6rem; font-size: .9rem; }
-  .entete-droite { gap: .25rem; }
-}
+/* ===== 8. Accessibilité : coupe les animations si l'appareil le demande ===== */
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }

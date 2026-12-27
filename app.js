@@ -8,6 +8,7 @@ const echec = res => { if (res.error) { alert(res.error.message); return true; }
 let moi = null;        // { id, identifiant, is_admin, seed_done }
 let collection = [];   // recettes de l'utilisateur connecté
 let dernier = [];      // ids du dernier planning
+let historique = [];   // les 2 derniers menus générés (copie des recettes au moment du tirage)
 
 const REGIMES = ["tous", "omnivore", "vegetarien", "vegan", "sans gluten"];
 const SAISONS = { ete: "Été", hiver: "Hiver", toutes: "Toutes saisons" };
@@ -31,12 +32,13 @@ async function charger() {
     await db.from("profiles").update({ seed_done: true }).eq("id", moi.id);
   }
   collection = (await db.from("recettes").select("*").order("nom")).data || [];
-  dernier = (await db.from("dernier_menu").select("recette_ids").maybeSingle()).data?.recette_ids || [];
+  historique = (await db.from("historique").select("*").order("cree_le", { ascending: false }).limit(2)).data || [];
+  dernier = (historique[0]?.repas || []).map(r => r.id);
 }
 
 /* ===== Navigation ===== */
 function afficherPage() {
-  const permises = moi ? ["planning", "collection", "suggestions", "compte", ...(moi.is_admin ? ["admin"] : [])] : ["connexion"];
+  const permises = moi ? ["planning", "historique", "collection", "suggestions", "compte", ...(moi.is_admin ? ["admin"] : [])] : ["connexion"];
   let nom = location.hash.slice(1);
   if (!permises.includes(nom)) nom = permises[0];
   document.querySelectorAll(".page").forEach(p => p.classList.toggle("visible", p.id === "page-" + nom));
@@ -49,10 +51,11 @@ async function demarrer() {
   const { data: { session } } = await db.auth.getSession();
   moi = null;
   if (session) await charger();
-  $("#zone-nav").hidden = !moi;
+  $("#navigation").hidden = !moi;
+  document.documentElement.dataset.connecte = moi ? "oui" : "non";
   $("#lien-admin").hidden = !moi?.is_admin;
   $("#nom-utilisateur").textContent = moi ? moi.identifiant : "";
-  if (moi) { afficherCollection(); afficherSuggestions(); afficherPlanning(dernier.map(id => collection.find(r => r.id === id)).filter(Boolean)); }
+  if (moi) { afficherCollection(); afficherSuggestions(); afficherPlanning(historique[0]?.repas || []); afficherHistorique(); }
   afficherPage();
 }
 
@@ -72,7 +75,7 @@ $("#btn-inscription").addEventListener("click", async () => {
   if (!data.session) return dire("#login-message", "Compte créé : désactive la confirmation par e-mail dans Supabase (voir instructions).");
   location.hash = "#planning"; await demarrer();
 });
-$("#btn-deconnexion").addEventListener("click", async () => { await db.auth.signOut(); location.hash = "#connexion"; await demarrer(); });
+document.querySelectorAll(".btn-deconnexion").forEach(b => b.addEventListener("click", async () => { await db.auth.signOut(); location.hash = "#connexion"; await demarrer(); }));
 
 /* ===== Mon compte ===== */
 $("#btn-changer-mdp").addEventListener("click", async () => {
@@ -94,19 +97,40 @@ async function genererPlanning() {
   if (pool.length < n) msg += `Seulement ${pool.length} recette(s) correspondent aux filtres.`;
   const choix = melanger(candidats).slice(0, n);
   dernier = choix.map(r => r.id);
-  await db.from("dernier_menu").upsert({ user_id: moi.id, recette_ids: dernier });
+  const instantane = choix.map(r => ({ id: r.id, nom: r.nom, saison: r.saison, tags: r.tags, ingredients: r.ingredients }));
+  const res = await db.from("historique").insert({ repas: instantane }).select().single();
+  if (!echec(res)) { historique = [res.data, ...historique].slice(0, 2); afficherHistorique(); }
   $("#plan-message").textContent = msg;
   afficherPlanning(choix);
+}
+function listeCourses(repas) {   // ingrédients fusionnés, sans doublon
+  const vus = new Map();
+  repas.forEach(r => r.ingredients.forEach(ing => { const k = ing.toLowerCase(); if (!vus.has(k)) vus.set(k, ing); }));
+  return [...vus.values()];
 }
 function afficherPlanning(choix) {
   $("#bloc-resultat").hidden = $("#bloc-courses").hidden = choix.length === 0;
   $("#liste-repas").innerHTML = choix.map((r, i) => `<li><span><strong>Repas ${i + 1} : ${esc(r.nom)}</strong></span>${etiquettes(r)}</li>`).join("");
-  const vus = new Map();
-  choix.forEach(r => r.ingredients.forEach(ing => { const k = ing.toLowerCase(); if (!vus.has(k)) vus.set(k, ing); }));
-  $("#liste-courses").innerHTML = [...vus.values()].map(ing => `<li><label><input type="checkbox"><span>${esc(ing)}</span></label></li>`).join("") || '<li class="vide">Aucun ingrédient renseigné.</li>';
+  $("#liste-courses").innerHTML = listeCourses(choix).map(ing => `<li><label><input type="checkbox"><span>${esc(ing)}</span></label></li>`).join("") || '<li class="vide">Aucun ingrédient renseigné.</li>';
 }
 $("#btn-generer").addEventListener("click", genererPlanning);
 $("#btn-copier").addEventListener("click", () => navigator.clipboard?.writeText([...document.querySelectorAll("#liste-courses span")].map(s => "- " + s.textContent).join("\n")));
+
+/* ===== Historique (2 derniers menus) ===== */
+function afficherHistorique() {
+  $("#liste-historique").innerHTML = historique.map((h, i) => {
+    const courses = listeCourses(h.repas);
+    return `<div class="bloc"><h2>${i === 0 ? "Dernier menu" : "Menu précédent"}
+      <span class="doux">· ${esc(new Date(h.cree_le).toLocaleString("fr-FR", { dateStyle: "full", timeStyle: "short" }))}</span></h2>
+      <ul class="liste">${h.repas.map(r => `<li><strong>${esc(r.nom)}</strong>${etiquettes(r)}</li>`).join("")}</ul>
+      <details><summary>Liste de courses (${courses.length})</summary><ul class="liste">${courses.map(c => `<li>${esc(c)}</li>`).join("")}</ul></details>
+      <button class="secondaire" data-rouvrir="${i}">Rouvrir dans Planning</button></div>`;
+  }).join("") || '<p class="vide">Aucun menu généré pour le moment.</p>';
+}
+$("#liste-historique").addEventListener("click", e => {
+  const i = e.target.dataset.rouvrir; if (i === undefined) return;
+  afficherPlanning(historique[i].repas); location.hash = "#planning";
+});
 
 /* ===== Collection ===== */
 function afficherCollection() {
@@ -206,6 +230,42 @@ $("#liste-utilisateurs").addEventListener("click", async e => {
   if (echec(await db.rpc("supprimer_utilisateur", { cible: id }))) return;
   chargerAdmin();
 });
+
+/* ===== Barre de navigation : ☰ pour replier, long appui sur téléphone, disposition sur ordinateur ===== */
+const nav = $("#navigation"), burger = $("#btn-burger"), mobile = matchMedia("(max-width: 640px)");
+const lsLire = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
+const lsEcrire = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+const etatNav = { mobile: lsLire("nav.mobile", "replie"), bureau: lsLire("nav.bureau", "ouvert") };   // téléphone : replié par défaut
+let disposition = lsLire("nav.disposition", "haut");
+function appliquerNav() {
+  const etat = mobile.matches ? etatNav.mobile : etatNav.bureau, h = document.documentElement.dataset;
+  nav.dataset.etat = h.nav = etat; h.disposition = disposition;
+  burger.setAttribute("aria-expanded", etat === "ouvert");
+  $("#nav-corps").inert = etat === "replie";   // liens non focalisables quand la barre est repliée
+}
+function changerEtat(etat) {
+  const cle = mobile.matches ? "mobile" : "bureau";
+  etatNav[cle] = etat; lsEcrire("nav." + cle, etat); appliquerNav();
+}
+const basculer = () => changerEtat(nav.dataset.etat === "ouvert" ? "replie" : "ouvert");
+burger.addEventListener("click", e => {
+  if (!mobile.matches || e.detail === 0) basculer();           // ordinateur (ou clavier) : le ☰ bascule
+  else if (nav.dataset.etat === "replie") changerEtat("ouvert"); // téléphone : un appui déploie
+});
+let minuteur = null, appuiLong = false;                         // téléphone : un appui long replie la barre
+nav.addEventListener("pointerdown", () => {
+  appuiLong = false;
+  if (!mobile.matches || nav.dataset.etat !== "ouvert") return;
+  minuteur = setTimeout(() => { appuiLong = true; navigator.vibrate?.(12); changerEtat("replie"); }, 550);
+});
+["pointerup", "pointercancel", "pointerleave"].forEach(ev => nav.addEventListener(ev, () => clearTimeout(minuteur)));
+nav.addEventListener("click", e => { if (appuiLong) { e.preventDefault(); e.stopPropagation(); appuiLong = false; } }, true);
+nav.addEventListener("contextmenu", e => { if (mobile.matches) e.preventDefault(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && mobile.matches && nav.dataset.etat === "ouvert") changerEtat("replie"); });
+mobile.addEventListener("change", appliquerNav);
+$("#choix-disposition").value = disposition;
+$("#choix-disposition").addEventListener("change", e => { disposition = e.target.value; lsEcrire("nav.disposition", disposition); appliquerNav(); });
+appliquerNav();
 
 /* ===== Démarrage ===== */
 ["#plan-regime", "#sugg-regime"].forEach(s => $(s).innerHTML = REGIMES.map(r => `<option value="${r}">${r[0].toUpperCase() + r.slice(1)}</option>`).join(""));
